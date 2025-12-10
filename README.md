@@ -122,6 +122,7 @@ Download the latest release from the [releases page](https://github.com/leoanang
 | `mode` | String | `'multi-range'` | Selection mode: `'single'`, `'multiple'`, `'range'`, `'multi-range'` |
 | `locale` | String | `'en-US'` | Locale for date formatting |
 | `dateFormat` | String | `'MMM d, yyyy'` | Date display format |
+| `initialValue` | String/Array/Object | `null` | Initial value for edit mode (see [Initial Value](#initial-value)) |
 
 ### Display Options
 
@@ -231,6 +232,98 @@ new FlexiDatepicker('#datepicker', {
   dateFormat: 'd/M/yyyy',
   showClearAll: true,
   showSelectWeekdays: false
+});
+```
+
+## Initial Value
+
+The `initialValue` option allows you to pre-populate the datepicker with selected dates or ranges. This is particularly useful for edit mode when you want to display existing selections.
+
+### Single Mode
+
+```javascript
+// Using a single date string
+new FlexiDatepicker('#datepicker', {
+  mode: 'single',
+  initialValue: '2025-01-15'
+});
+
+// Or using an array with one date
+new FlexiDatepicker('#datepicker', {
+  mode: 'single',
+  initialValue: ['2025-01-15']
+});
+```
+
+### Multiple Mode
+
+```javascript
+// Array of date strings
+new FlexiDatepicker('#datepicker', {
+  mode: 'multiple',
+  initialValue: ['2025-01-15', '2025-01-20', '2025-01-25']
+});
+```
+
+### Range Mode
+
+```javascript
+// Using an object with start and end
+new FlexiDatepicker('#datepicker', {
+  mode: 'range',
+  initialValue: {
+    start: '2025-01-10',
+    end: '2025-01-20'
+  }
+});
+
+// Or using an array with two dates
+new FlexiDatepicker('#datepicker', {
+  mode: 'range',
+  initialValue: ['2025-01-10', '2025-01-20']
+});
+```
+
+### Multi-Range Mode
+
+```javascript
+// Array of range objects
+new FlexiDatepicker('#datepicker', {
+  mode: 'multi-range',
+  initialValue: [
+    { start: '2025-01-10', end: '2025-01-15' },
+    { start: '2025-01-20', end: '2025-01-25' },
+    { start: '2025-02-01', end: '2025-02-05' }
+  ]
+});
+
+// Or a single range
+new FlexiDatepicker('#datepicker', {
+  mode: 'multi-range',
+  initialValue: { start: '2025-01-10', end: '2025-01-15' }
+});
+```
+
+### Edit Mode Example
+
+```javascript
+// Load existing data from your backend/database
+const existingBooking = {
+  checkIn: '2025-03-15',
+  checkOut: '2025-03-20'
+};
+
+// Initialize datepicker with existing values
+new FlexiDatepicker('#booking-dates', {
+  mode: 'range',
+  initialValue: {
+    start: existingBooking.checkIn,
+    end: existingBooking.checkOut
+  },
+  onSelectionChange: function(data) {
+    // Update your form or send to server
+    console.log('Updated dates:', data.ranges);
+  }
 });
 ```
 

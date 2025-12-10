@@ -31,6 +31,7 @@ export default class FlexiDatepicker {
             minDate: null,
             maxDate: null,
             dualCalendar: false,
+            initialValue: null,
             ...options,
         }
 
@@ -52,7 +53,9 @@ export default class FlexiDatepicker {
         this.handleOutsideClick = this.handleOutsideClick.bind(this)
 
         this.attachEventListeners()
+        this.setInitialValue()
         this.renderCalendar()
+        this.updateSelectedDisplay()
     }
 
     buildUI() {
@@ -378,6 +381,56 @@ export default class FlexiDatepicker {
             this.currentDate2 = new Date(this.currentDate.getFullYear(), this.currentDate.getMonth() + 1, 1)
         }
         this.renderCalendar()
+    }
+
+    setInitialValue() {
+        if (!this.options.initialValue) return
+
+        const value = this.options.initialValue
+
+        switch (this.options.mode) {
+            case "single":
+                // Single mode: expects a single date string "YYYY-MM-DD"
+                if (typeof value === "string") {
+                    this.selectedDates = [value]
+                } else if (Array.isArray(value) && value.length > 0) {
+                    this.selectedDates = [value[0]]
+                }
+                break
+
+            case "multiple":
+                // Multiple mode: expects an array of date strings ["YYYY-MM-DD", ...]
+                if (Array.isArray(value)) {
+                    this.selectedDates = [...value]
+                } else if (typeof value === "string") {
+                    this.selectedDates = [value]
+                }
+                break
+
+            case "range":
+                // Range mode: expects {start: "YYYY-MM-DD", end: "YYYY-MM-DD"} or ["YYYY-MM-DD", "YYYY-MM-DD"]
+                if (value && typeof value === "object" && !Array.isArray(value) && value.start && value.end) {
+                    this.ranges = [{ start: value.start, end: value.end }]
+                } else if (Array.isArray(value) && value.length >= 2) {
+                    const isOrdered = value[0] <= value[1]
+                    const start = isOrdered ? value[0] : value[1]
+                    const end = isOrdered ? value[1] : value[0]
+                    this.ranges = [{ start, end }]
+                }
+                break
+
+            case "multi-range":
+                // Multi-range mode: expects [{start: "YYYY-MM-DD", end: "YYYY-MM-DD"}, ...]
+                if (Array.isArray(value)) {
+                    this.ranges = value
+                        .filter((item) => item && typeof item === "object" && item.start && item.end)
+                        .map((item) => ({ start: item.start, end: item.end }))
+                    this.simplifyRanges()
+                } else if (value && typeof value === "object" && value.start && value.end) {
+                    this.ranges = [{ start: value.start, end: value.end }]
+                }
+                break
+        }
     }
 
     show() {
