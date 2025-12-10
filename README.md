@@ -141,8 +141,10 @@ Download the latest release from the [releases page](https://github.com/leoanang
 |--------|------|---------|-------------|
 | `enableTime` | Boolean | `false` | Enable time selection |
 | `timeFormat` | String | `'24h'` | Time format: `'24h'` or `'12h'` |
-| `defaultTime` | String | `'00:00'` | Default time value (HH:MM in 24-hour format) |
+| `defaultTime` | String | `'00:00'` | Default time value in 24-hour format (HH:MM) |
 | `minuteIncrement` | Number | `1` | Minute increment for time picker |
+
+**Note:** All time values in `initialValue` and callback data use 24-hour format (HH:MM), regardless of the `timeFormat` display setting.
 
 ### Date Restrictions
 
@@ -317,7 +319,7 @@ new FlexiDatepicker('#datepicker', {
   enableTime: true,
   initialValue: {
     date: '2025-01-15',
-    time: '14:30'
+    time: '14:30'  // Always use 24-hour format (HH:MM)
   }
 });
 ```

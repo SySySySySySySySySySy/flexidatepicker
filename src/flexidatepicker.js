@@ -463,6 +463,7 @@ export default class FlexiDatepicker {
 
             case "multiple":
                 // Multiple mode: expects an array of date strings or objects with date and time
+                this.selectedDates = []  // Initialize empty array
                 if (Array.isArray(value)) {
                     value.forEach(item => {
                         if (typeof item === "string") {
@@ -1059,7 +1060,19 @@ export default class FlexiDatepicker {
     formatTime(timeString) {
         if (!timeString) return ''
         
+        // Validate time format (HH:MM)
+        if (!/^\d{1,2}:\d{2}$/.test(timeString)) {
+            console.warn('Invalid time format:', timeString, 'Expected HH:MM')
+            return ''
+        }
+        
         const [hours, minutes] = timeString.split(':').map(Number)
+        
+        // Validate hours and minutes
+        if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+            console.warn('Invalid time values:', timeString)
+            return ''
+        }
         
         if (this.options.timeFormat === '12h') {
             const period = hours >= 12 ? 'PM' : 'AM'
@@ -1240,24 +1253,24 @@ export default class FlexiDatepicker {
     confirmTime() {
         if (!this.currentTimeInput) return
         
-        let hours = parseInt(this.hourInput.value) || 0
-        const minutes = parseInt(this.minuteInput.value) || 0
+        let hourValue = parseInt(this.hourInput.value) || 0
+        const minuteValue = parseInt(this.minuteInput.value) || 0
         
         // Convert to 24h format if needed
         if (this.options.timeFormat === '12h') {
             const period = this.periodSelect.value
-            if (period === 'PM' && hours !== 12) {
-                hours += 12
-            } else if (period === 'AM' && hours === 12) {
-                hours = 0
+            if (period === 'PM' && hourValue !== 12) {
+                hourValue += 12
+            } else if (period === 'AM' && hourValue === 12) {
+                hourValue = 0
             }
         }
         
-        // Validate
-        hours = Math.max(0, Math.min(23, hours))
-        const validMinutes = Math.max(0, Math.min(59, minutes))
+        // Validate and constrain values
+        const validHours = Math.max(0, Math.min(23, hourValue))
+        const validMinutes = Math.max(0, Math.min(59, minuteValue))
         
-        const timeString = `${String(hours).padStart(2, '0')}:${String(validMinutes).padStart(2, '0')}`
+        const timeString = `${String(validHours).padStart(2, '0')}:${String(validMinutes).padStart(2, '0')}`
         
         const { date, context } = this.currentTimeInput
         
@@ -1265,15 +1278,16 @@ export default class FlexiDatepicker {
         if (this.options.mode === "multiple" || this.options.mode === "single") {
             this.selectedTimes.set(date, timeString)
         } else if (this.options.mode === "range" || this.options.mode === "multi-range") {
+            // Find the specific range that matches the date and context
             const range = this.ranges.find(r => 
                 (context === "start" && r.start === date) || 
-                (context === "end" && r.end === date) ||
-                (date >= r.start && date <= r.end)
+                (context === "end" && r.end === date)
             )
             if (range) {
                 if (context === "start" || range.start === date) {
                     range.startTime = timeString
-                } else if (context === "end" || range.end === date) {
+                }
+                if (context === "end" || range.end === date) {
                     range.endTime = timeString
                 }
             }
