@@ -135,6 +135,17 @@ Download the latest release from the [releases page](https://github.com/leoanang
 | `showSelectAllDays` | Boolean | `true` | Show "Select All Days" button (multiple/multi-range modes) |
 | `dualCalendar` | Boolean | `true` | Show Dual Calendar |
 
+### Time Options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `enableTime` | Boolean | `false` | Enable time selection |
+| `timeFormat` | String | `'24h'` | Time format: `'24h'` or `'12h'` |
+| `defaultTime` | String | `'00:00'` | Default time value in 24-hour format (HH:MM) |
+| `minuteIncrement` | Number | `1` | Minute increment for time picker |
+
+**Note:** All time values in `initialValue` and callback data use 24-hour format (HH:MM), regardless of the `timeFormat` display setting.
+
 ### Date Restrictions
 
 | Option | Type | Default | Description |
@@ -235,6 +246,60 @@ new FlexiDatepicker('#datepicker', {
 });
 ```
 
+### With Time Selection
+
+FlexiDatepicker supports time selection for all modes. When `enableTime` is enabled, users can select both date and time.
+
+#### Single Mode with Time
+
+```javascript
+new FlexiDatepicker('#datepicker', {
+  mode: 'single',
+  enableTime: true,
+  timeFormat: '24h',  // or '12h' for AM/PM format
+  defaultTime: '09:00'
+});
+```
+
+#### Multiple Mode with Time
+
+Each selected date can have its own time:
+
+```javascript
+new FlexiDatepicker('#datepicker', {
+  mode: 'multiple',
+  enableTime: true,
+  timeFormat: '12h',
+  defaultTime: '10:00'
+});
+```
+
+#### Range Mode with Time
+
+Supports start time and end time for the range:
+
+```javascript
+new FlexiDatepicker('#datepicker', {
+  mode: 'range',
+  enableTime: true,
+  timeFormat: '24h',
+  defaultTime: '08:00'
+});
+```
+
+#### Multi-Range Mode with Time
+
+Each range can have its own start and end times:
+
+```javascript
+new FlexiDatepicker('#datepicker', {
+  mode: 'multi-range',
+  enableTime: true,
+  timeFormat: '12h',
+  minuteIncrement: 15  // 15-minute intervals
+});
+```
+
 ## Initial Value
 
 The `initialValue` option allows you to pre-populate the datepicker with selected dates or ranges. This is particularly useful for edit mode when you want to display existing selections.
@@ -248,10 +313,14 @@ new FlexiDatepicker('#datepicker', {
   initialValue: '2025-01-15'
 });
 
-// Or using an array with one date
+// With time (when enableTime is true)
 new FlexiDatepicker('#datepicker', {
   mode: 'single',
-  initialValue: ['2025-01-15']
+  enableTime: true,
+  initialValue: {
+    date: '2025-01-15',
+    time: '14:30'  // Always use 24-hour format (HH:MM)
+  }
 });
 ```
 
@@ -262,6 +331,17 @@ new FlexiDatepicker('#datepicker', {
 new FlexiDatepicker('#datepicker', {
   mode: 'multiple',
   initialValue: ['2025-01-15', '2025-01-20', '2025-01-25']
+});
+
+// With times (when enableTime is true)
+new FlexiDatepicker('#datepicker', {
+  mode: 'multiple',
+  enableTime: true,
+  initialValue: [
+    { date: '2025-01-15', time: '09:00' },
+    { date: '2025-01-20', time: '14:30' },
+    { date: '2025-01-25', time: '16:00' }
+  ]
 });
 ```
 
@@ -277,10 +357,16 @@ new FlexiDatepicker('#datepicker', {
   }
 });
 
-// Or using an array with two dates
+// With times (when enableTime is true)
 new FlexiDatepicker('#datepicker', {
   mode: 'range',
-  initialValue: ['2025-01-10', '2025-01-20']
+  enableTime: true,
+  initialValue: {
+    start: '2025-01-10',
+    end: '2025-01-20',
+    startTime: '09:00',
+    endTime: '17:00'
+  }
 });
 ```
 
@@ -297,10 +383,14 @@ new FlexiDatepicker('#datepicker', {
   ]
 });
 
-// Or a single range
+// With times (when enableTime is true)
 new FlexiDatepicker('#datepicker', {
   mode: 'multi-range',
-  initialValue: { start: '2025-01-10', end: '2025-01-15' }
+  enableTime: true,
+  initialValue: [
+    { start: '2025-01-10', end: '2025-01-15', startTime: '09:00', endTime: '17:00' },
+    { start: '2025-01-20', end: '2025-01-25', startTime: '10:00', endTime: '18:00' }
+  ]
 });
 ```
 

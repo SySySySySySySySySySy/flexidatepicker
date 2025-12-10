@@ -32,6 +32,10 @@ export default class FlexiDatepicker {
             maxDate: null,
             dualCalendar: false,
             initialValue: null,
+            enableTime: false,
+            timeFormat: "24h",
+            defaultTime: "00:00",
+            minuteIncrement: 1,
             ...options,
         }
 
@@ -45,6 +49,8 @@ export default class FlexiDatepicker {
         this.selectedDates = []
         this.currentRangeStart = null
         this.todayString = new Date().toISOString().split("T")[0]
+        this.selectedTimes = new Map() // Map to store times for dates (for multiple mode)
+        this.currentTimeInput = null // Current time being edited
 
         this.datepickerElement = this.buildUI()
         document.body.appendChild(this.datepickerElement)
@@ -90,6 +96,38 @@ export default class FlexiDatepicker {
             clearButtonHTML = `
               <div class="mrdp-controls">
                    <button id="mrdp-clear-all" class="mrdp-btn-clear">Clear All Selections</button>
+              </div>`
+        }
+
+        let timePickerHTML = ""
+        if (this.options.enableTime) {
+            timePickerHTML = `
+              <div id="mrdp-time-picker" class="mrdp-time-picker" style="display: none;">
+                <div class="mrdp-time-header">
+                  <span id="mrdp-time-title">Select Time</span>
+                  <button id="mrdp-time-close" class="mrdp-time-close">&times;</button>
+                </div>
+                <div class="mrdp-time-inputs">
+                  <div class="mrdp-time-input-group">
+                    <label>Hour</label>
+                    <input type="number" id="mrdp-hour-input" class="mrdp-time-input" min="0" max="${this.options.timeFormat === '12h' ? '12' : '23'}" value="0" />
+                  </div>
+                  <div class="mrdp-time-separator">:</div>
+                  <div class="mrdp-time-input-group">
+                    <label>Minute</label>
+                    <input type="number" id="mrdp-minute-input" class="mrdp-time-input" min="0" max="59" value="0" />
+                  </div>
+                  ${this.options.timeFormat === '12h' ? `
+                  <div class="mrdp-time-input-group">
+                    <label>Period</label>
+                    <select id="mrdp-period-select" class="mrdp-time-select">
+                      <option value="AM">AM</option>
+                      <option value="PM">PM</option>
+                    </select>
+                  </div>
+                  ` : ''}
+                </div>
+                <button id="mrdp-time-confirm" class="mrdp-time-confirm">Confirm</button>
               </div>`
         }
 
@@ -159,6 +197,7 @@ export default class FlexiDatepicker {
           </div>
           ${selectionControlsHTML}
           ${clearButtonHTML}
+          ${timePickerHTML}
         `
         } else {
             datepickerEl.innerHTML = `
@@ -187,6 +226,7 @@ export default class FlexiDatepicker {
           </div>
           ${selectionControlsHTML}
           ${clearButtonHTML}
+          ${timePickerHTML}
         `
         }
 
@@ -238,6 +278,21 @@ export default class FlexiDatepicker {
             this.yearBtn2.addEventListener("click", () => this.showYearPicker(2))
             datepickerEl.querySelector("#mrdp-year-prev-2").addEventListener("click", () => this.changeYearRange(-12, 2))
             datepickerEl.querySelector("#mrdp-year-next-2").addEventListener("click", () => this.changeYearRange(12, 2))
+        }
+
+        if (this.options.enableTime) {
+            this.timePicker = datepickerEl.querySelector("#mrdp-time-picker")
+            this.hourInput = datepickerEl.querySelector("#mrdp-hour-input")
+            this.minuteInput = datepickerEl.querySelector("#mrdp-minute-input")
+            this.periodSelect = datepickerEl.querySelector("#mrdp-period-select")
+            this.timeTitle = datepickerEl.querySelector("#mrdp-time-title")
+            
+            datepickerEl.querySelector("#mrdp-time-close").addEventListener("click", () => this.hideTimePicker())
+            datepickerEl.querySelector("#mrdp-time-confirm").addEventListener("click", () => this.confirmTime())
+            
+            // Add increment/decrement on arrow keys
+            this.hourInput.addEventListener("keydown", (e) => this.handleTimeInputKeydown(e, this.hourInput))
+            this.minuteInput.addEventListener("keydown", (e) => this.handleTimeInputKeydown(e, this.minuteInput))
         }
 
         return datepickerEl
@@ -390,27 +445,46 @@ export default class FlexiDatepicker {
 
         switch (this.options.mode) {
             case "single":
-                // Single mode: expects a single date string "YYYY-MM-DD"
+                // Single mode: expects a single date string "YYYY-MM-DD" or {date: "YYYY-MM-DD", time: "HH:MM"}
                 if (typeof value === "string") {
                     this.selectedDates = [value]
+                } else if (value && typeof value === "object" && value.date) {
+                    this.selectedDates = [value.date]
+                    if (value.time) this.selectedTimes.set(value.date, value.time)
                 } else if (Array.isArray(value) && value.length > 0) {
-                    this.selectedDates = [value[0]]
+                    if (typeof value[0] === "string") {
+                        this.selectedDates = [value[0]]
+                    } else if (value[0].date) {
+                        this.selectedDates = [value[0].date]
+                        if (value[0].time) this.selectedTimes.set(value[0].date, value[0].time)
+                    }
                 }
                 break
 
             case "multiple":
-                // Multiple mode: expects an array of date strings ["YYYY-MM-DD", ...]
+                // Multiple mode: expects an array of date strings or objects with date and time
+                this.selectedDates = []  // Initialize empty array
                 if (Array.isArray(value)) {
-                    this.selectedDates = [...value]
+                    value.forEach(item => {
+                        if (typeof item === "string") {
+                            this.selectedDates.push(item)
+                        } else if (item && typeof item === "object" && item.date) {
+                            this.selectedDates.push(item.date)
+                            if (item.time) this.selectedTimes.set(item.date, item.time)
+                        }
+                    })
                 } else if (typeof value === "string") {
                     this.selectedDates = [value]
                 }
                 break
 
             case "range":
-                // Range mode: expects {start: "YYYY-MM-DD", end: "YYYY-MM-DD"} or ["YYYY-MM-DD", "YYYY-MM-DD"]
+                // Range mode: expects {start: "YYYY-MM-DD", end: "YYYY-MM-DD", startTime?: "HH:MM", endTime?: "HH:MM"}
                 if (value && typeof value === "object" && !Array.isArray(value) && value.start && value.end) {
-                    this.ranges = [{ start: value.start, end: value.end }]
+                    const range = { start: value.start, end: value.end }
+                    if (value.startTime) range.startTime = value.startTime
+                    if (value.endTime) range.endTime = value.endTime
+                    this.ranges = [range]
                 } else if (Array.isArray(value) && value.length >= 2) {
                     const isOrdered = value[0] <= value[1]
                     const start = isOrdered ? value[0] : value[1]
@@ -420,14 +494,22 @@ export default class FlexiDatepicker {
                 break
 
             case "multi-range":
-                // Multi-range mode: expects [{start: "YYYY-MM-DD", end: "YYYY-MM-DD"}, ...]
+                // Multi-range mode: expects [{start: "YYYY-MM-DD", end: "YYYY-MM-DD", startTime?: "HH:MM", endTime?: "HH:MM"}, ...]
                 if (Array.isArray(value)) {
                     this.ranges = value
                         .filter((item) => item && typeof item === "object" && item.start && item.end)
-                        .map((item) => ({ start: item.start, end: item.end }))
+                        .map((item) => {
+                            const range = { start: item.start, end: item.end }
+                            if (item.startTime) range.startTime = item.startTime
+                            if (item.endTime) range.endTime = item.endTime
+                            return range
+                        })
                     this.simplifyRanges()
                 } else if (value && typeof value === "object" && value.start && value.end) {
-                    this.ranges = [{ start: value.start, end: value.end }]
+                    const range = { start: value.start, end: value.end }
+                    if (value.startTime) range.startTime = value.startTime
+                    if (value.endTime) range.endTime = value.endTime
+                    this.ranges = [range]
                 }
                 break
         }
@@ -557,15 +639,23 @@ export default class FlexiDatepicker {
 
     _handleSingleClick(dateString) {
         this.selectedDates = [dateString]
-        this.hide()
+        if (this.options.enableTime) {
+            this.showTimePicker(dateString, "date")
+        } else {
+            this.hide()
+        }
     }
 
     _handleMultipleClick(dateString) {
         const index = this.selectedDates.indexOf(dateString)
         if (index > -1) {
             this.selectedDates.splice(index, 1)
+            this.selectedTimes.delete(dateString)
         } else {
             this.selectedDates.push(dateString)
+            if (this.options.enableTime) {
+                this.showTimePicker(dateString, "date")
+            }
         }
     }
 
@@ -573,6 +663,9 @@ export default class FlexiDatepicker {
         if (this.currentRangeStart === null) {
             this.currentRangeStart = dateString
             this.ranges = []
+            if (this.options.enableTime) {
+                this.showTimePicker(dateString, "start")
+            }
         } else {
             let startDate = this.currentRangeStart,
                 endDate = dateString
@@ -580,6 +673,9 @@ export default class FlexiDatepicker {
             if (endDate < startDate) [startDate, endDate] = [endDate, startDate]
 
             this.ranges = [{ start: startDate, end: endDate }]
+            if (this.options.enableTime) {
+                this.showTimePicker(endDate, "end")
+            }
         }
     }
 
@@ -594,16 +690,37 @@ export default class FlexiDatepicker {
             const afterDate = this.addDay(dateString, 1)
 
             if (clickedRange.start === dateString) {
-                if (afterDate <= clickedRange.end) this.ranges.push({ start: afterDate, end: clickedRange.end })
+                if (afterDate <= clickedRange.end) {
+                    const newRange = { start: afterDate, end: clickedRange.end }
+                    if (clickedRange.startTime) newRange.startTime = clickedRange.startTime
+                    if (clickedRange.endTime) newRange.endTime = clickedRange.endTime
+                    this.ranges.push(newRange)
+                }
             } else if (clickedRange.end === dateString) {
-                if (beforeDate >= clickedRange.start) this.ranges.push({ start: clickedRange.start, end: beforeDate })
+                if (beforeDate >= clickedRange.start) {
+                    const newRange = { start: clickedRange.start, end: beforeDate }
+                    if (clickedRange.startTime) newRange.startTime = clickedRange.startTime
+                    if (clickedRange.endTime) newRange.endTime = clickedRange.endTime
+                    this.ranges.push(newRange)
+                }
             } else {
-                if (beforeDate >= clickedRange.start) this.ranges.push({ start: clickedRange.start, end: beforeDate })
-                if (afterDate <= clickedRange.end) this.ranges.push({ start: afterDate, end: clickedRange.end })
+                if (beforeDate >= clickedRange.start) {
+                    const newRange1 = { start: clickedRange.start, end: beforeDate }
+                    if (clickedRange.startTime) newRange1.startTime = clickedRange.startTime
+                    this.ranges.push(newRange1)
+                }
+                if (afterDate <= clickedRange.end) {
+                    const newRange2 = { start: afterDate, end: clickedRange.end }
+                    if (clickedRange.endTime) newRange2.endTime = clickedRange.endTime
+                    this.ranges.push(newRange2)
+                }
             }
             this.currentRangeStart = null
         } else if (this.currentRangeStart === null) {
             this.currentRangeStart = dateString
+            if (this.options.enableTime) {
+                this.showTimePicker(dateString, "start")
+            }
         } else {
             let startDate = this.currentRangeStart,
                 endDate = dateString
@@ -612,6 +729,9 @@ export default class FlexiDatepicker {
 
             this.ranges.push({ start: startDate, end: endDate })
             this.simplifyRanges()
+            if (this.options.enableTime) {
+                this.showTimePicker(endDate, "end")
+            }
         }
     }
 
@@ -797,6 +917,7 @@ export default class FlexiDatepicker {
         this.ranges = []
         this.selectedDates = []
         this.currentRangeStart = null
+        this.selectedTimes.clear()
         this.renderCalendar()
         this.updateSelectedDisplay()
     }
@@ -809,9 +930,17 @@ export default class FlexiDatepicker {
         }
 
         if (this.options.onSelectionChange && typeof this.options.onSelectionChange === "function") {
+            // Prepare data with times
+            const datesWithTimes = this.selectedDates.map(date => ({
+                date,
+                time: this.selectedTimes.get(date) || null
+            }))
+            
             this.options.onSelectionChange({
                 ranges: this.ranges,
                 dates: this.selectedDates,
+                datesWithTimes,
+                selectedTimes: Object.fromEntries(this.selectedTimes)
             })
         }
     }
@@ -821,13 +950,17 @@ export default class FlexiDatepicker {
             if (this.selectedDates.length === 0) {
                 this.inputElement.value = ""
             } else {
-                this.inputElement.value = this.formatDate(this.selectedDates[0])
+                const dateStr = this.formatDate(this.selectedDates[0])
+                const time = this.selectedTimes.get(this.selectedDates[0])
+                this.inputElement.value = time ? `${dateStr} ${this.formatTime(time)}` : dateStr
             }
         } else if (this.options.mode === "multiple") {
             if (this.selectedDates.length === 0) {
                 this.inputElement.value = ""
             } else if (this.selectedDates.length === 1) {
-                this.inputElement.value = this.formatDate(this.selectedDates[0])
+                const dateStr = this.formatDate(this.selectedDates[0])
+                const time = this.selectedTimes.get(this.selectedDates[0])
+                this.inputElement.value = time ? `${dateStr} ${this.formatTime(time)}` : dateStr
             } else {
                 this.inputElement.value = `${this.selectedDates.length} Dates Selected`
             }
@@ -838,7 +971,19 @@ export default class FlexiDatepicker {
                 const range = this.ranges[0]
                 const start = this.formatDate(range.start)
                 const end = this.formatDate(range.end)
-                this.inputElement.value = start === end ? start : `${start} - ${end}`
+                let rangeText = start === end ? start : `${start} - ${end}`
+                
+                if (this.options.enableTime && (range.startTime || range.endTime)) {
+                    if (range.startTime && range.endTime) {
+                        rangeText = `${start} ${this.formatTime(range.startTime)} - ${end} ${this.formatTime(range.endTime)}`
+                    } else if (range.startTime) {
+                        rangeText = `${start} ${this.formatTime(range.startTime)} - ${end}`
+                    } else if (range.endTime) {
+                        rangeText = `${start} - ${end} ${this.formatTime(range.endTime)}`
+                    }
+                }
+                
+                this.inputElement.value = rangeText
             }
         } else if (this.options.mode === "multi-range") {
             if (this.ranges.length === 0) {
@@ -847,7 +992,19 @@ export default class FlexiDatepicker {
                 const range = this.ranges[0]
                 const start = this.formatDate(range.start)
                 const end = this.formatDate(range.end)
-                this.inputElement.value = start === end ? start : `${start} - ${end}`
+                let rangeText = start === end ? start : `${start} - ${end}`
+                
+                if (this.options.enableTime && (range.startTime || range.endTime)) {
+                    if (range.startTime && range.endTime) {
+                        rangeText = `${start} ${this.formatTime(range.startTime)} - ${end} ${this.formatTime(range.endTime)}`
+                    } else if (range.startTime) {
+                        rangeText = `${start} ${this.formatTime(range.startTime)} - ${end}`
+                    } else if (range.endTime) {
+                        rangeText = `${start} - ${end} ${this.formatTime(range.endTime)}`
+                    }
+                }
+                
+                this.inputElement.value = rangeText
             } else {
                 this.inputElement.value = `${this.ranges.length} Ranges Selected`
             }
@@ -866,14 +1023,24 @@ export default class FlexiDatepicker {
         }
 
         this.selectedDates.forEach((dateStr) => {
-            html += `<div>${this.formatDate(dateStr, true)}</div>`
+            const formattedDate = this.formatDate(dateStr, true)
+            const time = this.selectedTimes.get(dateStr)
+            const displayStr = time ? `${formattedDate} ${this.formatTime(time)}` : formattedDate
+            html += `<div>${displayStr}</div>`
         })
 
         this.ranges.forEach((range) => {
             const start = this.formatDate(range.start, true)
             const end = this.formatDate(range.end, true)
-            if (start === end) html += `<div>${start}</div>`
-            else html += `<div>${start} &mdash; ${end}</div>`
+            let rangeText = start === end ? start : `${start} &mdash; ${end}`
+            
+            if (this.options.enableTime && (range.startTime || range.endTime)) {
+                const startTime = range.startTime ? ` ${this.formatTime(range.startTime)}` : ''
+                const endTime = range.endTime ? ` ${this.formatTime(range.endTime)}` : ''
+                rangeText = `${start}${startTime} &mdash; ${end}${endTime}`
+            }
+            
+            html += `<div>${rangeText}</div>`
         })
 
         if (this.currentRangeStart) {
@@ -888,6 +1055,32 @@ export default class FlexiDatepicker {
         const date = new Date(dateString + "T00:00:00")
         const fmt = this.options.dateFormat || "MMM d, yyyy"
         return this.formatCustomDate(date, fmt)
+    }
+    
+    formatTime(timeString) {
+        if (!timeString) return ''
+        
+        // Validate time format (HH:MM)
+        if (!/^\d{1,2}:\d{2}$/.test(timeString)) {
+            console.warn('Invalid time format:', timeString, 'Expected HH:MM')
+            return ''
+        }
+        
+        const [hours, minutes] = timeString.split(':').map(Number)
+        
+        // Validate hours and minutes
+        if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+            console.warn('Invalid time values:', timeString)
+            return ''
+        }
+        
+        if (this.options.timeFormat === '12h') {
+            const period = hours >= 12 ? 'PM' : 'AM'
+            const displayHour = hours === 0 ? 12 : (hours > 12 ? hours - 12 : hours)
+            return `${displayHour}:${String(minutes).padStart(2, '0')} ${period}`
+        }
+        
+        return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
     }
 
     formatCustomDate(date, format) {
@@ -994,5 +1187,135 @@ export default class FlexiDatepicker {
     attachEventListeners() {
         this.inputElement.addEventListener("click", this.show)
         document.addEventListener('mousedown', this.handleOutsideClick);
+    }
+
+    // Time picker methods
+    showTimePicker(dateString, context = "date") {
+        if (!this.options.enableTime) return
+        
+        this.currentTimeInput = { date: dateString, context }
+        
+        // Set title based on context
+        if (context === "start") {
+            this.timeTitle.textContent = "Select Start Time"
+        } else if (context === "end") {
+            this.timeTitle.textContent = "Select End Time"
+        } else {
+            this.timeTitle.textContent = "Select Time"
+        }
+        
+        // Get existing time or use default
+        let time = this.options.defaultTime
+        if (this.options.mode === "multiple" && this.selectedTimes.has(dateString)) {
+            time = this.selectedTimes.get(dateString)
+        } else if ((this.options.mode === "range" || this.options.mode === "multi-range") && this.ranges.length > 0) {
+            const range = this.ranges.find(r => 
+                (context === "start" && r.start === dateString) || 
+                (context === "end" && r.end === dateString)
+            )
+            if (range) {
+                if (context === "start" && range.startTime) {
+                    time = range.startTime
+                } else if (context === "end" && range.endTime) {
+                    time = range.endTime
+                }
+            }
+        } else if (this.options.mode === "single" && this.selectedDates.length > 0 && this.selectedDates[0] === dateString) {
+            if (this.selectedTimes.has(dateString)) {
+                time = this.selectedTimes.get(dateString)
+            }
+        }
+        
+        // Parse and set time
+        const [hours, minutes] = time.split(':').map(Number)
+        
+        if (this.options.timeFormat === '12h') {
+            const period = hours >= 12 ? 'PM' : 'AM'
+            const displayHour = hours === 0 ? 12 : (hours > 12 ? hours - 12 : hours)
+            this.hourInput.value = displayHour
+            this.periodSelect.value = period
+        } else {
+            this.hourInput.value = hours
+        }
+        
+        this.minuteInput.value = String(minutes).padStart(2, '0')
+        
+        this.timePicker.style.display = "block"
+    }
+    
+    hideTimePicker() {
+        if (this.timePicker) {
+            this.timePicker.style.display = "none"
+        }
+        this.currentTimeInput = null
+    }
+    
+    confirmTime() {
+        if (!this.currentTimeInput) return
+        
+        let hourValue = parseInt(this.hourInput.value) || 0
+        const minuteValue = parseInt(this.minuteInput.value) || 0
+        
+        // Convert to 24h format if needed
+        if (this.options.timeFormat === '12h') {
+            const period = this.periodSelect.value
+            if (period === 'PM' && hourValue !== 12) {
+                hourValue += 12
+            } else if (period === 'AM' && hourValue === 12) {
+                hourValue = 0
+            }
+        }
+        
+        // Validate and constrain values
+        const validHours = Math.max(0, Math.min(23, hourValue))
+        const validMinutes = Math.max(0, Math.min(59, minuteValue))
+        
+        const timeString = `${String(validHours).padStart(2, '0')}:${String(validMinutes).padStart(2, '0')}`
+        
+        const { date, context } = this.currentTimeInput
+        
+        // Store the time based on mode
+        if (this.options.mode === "multiple" || this.options.mode === "single") {
+            this.selectedTimes.set(date, timeString)
+        } else if (this.options.mode === "range" || this.options.mode === "multi-range") {
+            // Find the specific range that matches the date and context
+            const range = this.ranges.find(r => 
+                (context === "start" && r.start === date) || 
+                (context === "end" && r.end === date)
+            )
+            if (range) {
+                if (context === "start" || range.start === date) {
+                    range.startTime = timeString
+                }
+                if (context === "end" || range.end === date) {
+                    range.endTime = timeString
+                }
+            }
+        }
+        
+        this.hideTimePicker()
+        this.updateSelectedDisplay()
+    }
+    
+    handleTimeInputKeydown(e, input) {
+        const step = this.options.minuteIncrement || 1
+        
+        if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            const max = input === this.hourInput ? (this.options.timeFormat === '12h' ? 12 : 23) : 59
+            let val = parseInt(input.value) || 0
+            val = val + step
+            if (val > max) val = input === this.hourInput ? (this.options.timeFormat === '12h' ? 1 : 0) : 0
+            input.value = String(val).padStart(2, '0')
+        } else if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            const max = input === this.hourInput ? (this.options.timeFormat === '12h' ? 12 : 23) : 59
+            let val = parseInt(input.value) || 0
+            val = val - step
+            if (val < (input === this.hourInput && this.options.timeFormat === '12h' ? 1 : 0)) {
+                val = max
+            }
+            input.value = String(val).padStart(2, '0')
+        }
     }
 }

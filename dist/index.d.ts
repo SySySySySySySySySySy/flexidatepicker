@@ -1,9 +1,20 @@
 /**
  * Defines a date range with a start and end date string (YYYY-MM-DD).
+ * Optionally includes start and end times when enableTime is true.
  */
 export interface FlexiDatepickerRange {
   start: string;
   end: string;
+  startTime?: string;
+  endTime?: string;
+}
+
+/**
+ * Defines a date with optional time.
+ */
+export interface FlexiDatepickerDateWithTime {
+  date: string;
+  time?: string;
 }
 
 /**
@@ -25,6 +36,11 @@ export type FlexiDatepickerDisabledDate = string | FlexiDatepickerDisabledDateRa
 export type FlexiDatepickerMode = "single" | "multiple" | "range" | "multi-range";
 
 /**
+* The time format for the time picker.
+*/
+export type FlexiDatepickerTimeFormat = "12h" | "24h";
+
+/**
 * Represents the current selection state.
 */
 export interface FlexiDatepickerSelection {
@@ -32,6 +48,10 @@ export interface FlexiDatepickerSelection {
   ranges: FlexiDatepickerRange[];
   /** An array of individually selected dates (for 'multiple' mode). */
   dates: string[];
+  /** An array of dates with their associated times. */
+  datesWithTimes: FlexiDatepickerDateWithTime[];
+  /** An object mapping date strings to time strings. */
+  selectedTimes: Record<string, string>;
 }
 
 /**
@@ -111,14 +131,34 @@ export interface FlexiDatepickerOptions {
    */
   dualCalendar?: boolean;
   /**
+   * Enable time selection along with date selection.
+   * @default false
+   */
+  enableTime?: boolean;
+  /**
+   * Time format for the time picker ('12h' or '24h').
+   * @default "24h"
+   */
+  timeFormat?: FlexiDatepickerTimeFormat;
+  /**
+   * Default time value in HH:MM format (24-hour).
+   * @default "00:00"
+   */
+  defaultTime?: string;
+  /**
+   * Minute increment for time picker.
+   * @default 1
+   */
+  minuteIncrement?: number;
+  /**
    * Initial value to set when the datepicker is created. Useful for edit mode.
-   * - Single mode: string (YYYY-MM-DD) or array with one date
-   * - Multiple mode: array of strings ["YYYY-MM-DD", ...]
-   * - Range mode: object {start: "YYYY-MM-DD", end: "YYYY-MM-DD"} or array with 2 dates
-   * - Multi-range mode: array of objects [{start: "YYYY-MM-DD", end: "YYYY-MM-DD"}, ...]
+   * - Single mode: string (YYYY-MM-DD) or object {date: "YYYY-MM-DD", time: "HH:MM"}
+   * - Multiple mode: array of strings or objects [{date: "YYYY-MM-DD", time: "HH:MM"}, ...]
+   * - Range mode: object {start: "YYYY-MM-DD", end: "YYYY-MM-DD", startTime?: "HH:MM", endTime?: "HH:MM"}
+   * - Multi-range mode: array of range objects with optional times
    * @default null
    */
-  initialValue?: string | string[] | FlexiDatepickerRange | FlexiDatepickerRange[] | null;
+  initialValue?: string | string[] | FlexiDatepickerDateWithTime | FlexiDatepickerDateWithTime[] | FlexiDatepickerRange | FlexiDatepickerRange[] | null;
   /**
    * A callback function triggered when the selection changes.
    */
@@ -195,6 +235,12 @@ export default class FlexiDatepicker {
    * @param showYear An internal flag (prefer `dateFormat` option).
    */
   formatDate(dateString: string, showYear?: boolean): string;
+
+  /**
+   * Formats a time string according to the timeFormat option.
+   * @param timeString The time string in HH:MM format (24-hour).
+   */
+  formatTime(timeString: string): string;
 
   /**
    * Formats a Date object according to a custom format string.

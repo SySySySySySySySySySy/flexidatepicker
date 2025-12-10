@@ -406,3 +406,120 @@
     background-color: #007bff;
     color: #fff;
 }
+
+/* Time Picker Styles */
+.mrdp-time-picker {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    z-index: 20;
+    padding: 16px;
+    min-width: 280px;
+    animation: mrdp-fade-in 0.2s ease-out;
+}
+
+.mrdp-time-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #eee;
+}
+
+.mrdp-time-header span {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+}
+
+.mrdp-time-close {
+    background: none;
+    border: none;
+    font-size: 24px;
+    color: #999;
+    cursor: pointer;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    line-height: 1;
+    transition: color 0.2s;
+}
+
+.mrdp-time-close:hover {
+    color: #333;
+}
+
+.mrdp-time-inputs {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+
+.mrdp-time-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.mrdp-time-input-group label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    text-align: center;
+}
+
+.mrdp-time-input,
+.mrdp-time-select {
+    width: 60px;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+    transition: border-color 0.2s;
+}
+
+.mrdp-time-input:focus,
+.mrdp-time-select:focus {
+    outline: none;
+    border-color: #007bff;
+}
+
+.mrdp-time-separator {
+    font-size: 24px;
+    font-weight: bold;
+    color: #333;
+    align-self: center;
+    margin-bottom: 4px;
+}
+
+.mrdp-time-confirm {
+    width: 100%;
+    padding: 10px;
+    background-color: #007bff;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.mrdp-time-confirm:hover {
+    background-color: #0056b3;
+}
+
+.mrdp-time-confirm:active {
+    background-color: #004085;
+}
