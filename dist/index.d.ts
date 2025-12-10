@@ -111,6 +111,15 @@ export interface FlexiDatepickerOptions {
    */
   dualCalendar?: boolean;
   /**
+   * Initial value to set when the datepicker is created. Useful for edit mode.
+   * - Single mode: string (YYYY-MM-DD) or array with one date
+   * - Multiple mode: array of strings ["YYYY-MM-DD", ...]
+   * - Range mode: object {start: "YYYY-MM-DD", end: "YYYY-MM-DD"} or array with 2 dates
+   * - Multi-range mode: array of objects [{start: "YYYY-MM-DD", end: "YYYY-MM-DD"}, ...]
+   * @default null
+   */
+  initialValue?: string | string[] | FlexiDatepickerRange | FlexiDatepickerRange[] | null;
+  /**
    * A callback function triggered when the selection changes.
    */
   onSelectionChange?: (selection: FlexiDatepickerSelection) => void;
