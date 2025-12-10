@@ -412,8 +412,9 @@ export default class FlexiDatepicker {
                 if (value && typeof value === "object" && !Array.isArray(value) && value.start && value.end) {
                     this.ranges = [{ start: value.start, end: value.end }]
                 } else if (Array.isArray(value) && value.length >= 2) {
-                    const start = value[0] <= value[1] ? value[0] : value[1]
-                    const end = value[0] <= value[1] ? value[1] : value[0]
+                    const isOrdered = value[0] <= value[1]
+                    const start = isOrdered ? value[0] : value[1]
+                    const end = isOrdered ? value[1] : value[0]
                     this.ranges = [{ start, end }]
                 }
                 break
